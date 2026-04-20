@@ -1,0 +1,21 @@
+[build-system]
+requires = ["maturin>=1.10,<2"]
+build-backend = "maturin"
+
+[project]
+name = "brainterm"
+dynamic = ["version"]
+description = "Interactive MRI rendering and GIF export for Python and the terminal"
+authors = [{name = "Amashi Niwarthana"}]
+requires-python = ">=3.10"
+license = "MIT"
+readme = "README.md"
+dependencies = ["numpy>=1.24", "nibabel>=5", "scipy>=1.10"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pillow>=10"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "brainterm._native"
+include = [{path = "brain.bin", format = "sdist"}, {path = "atlas.gz", format = "sdist"}, "DATA.md"]

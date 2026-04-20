@@ -1,0 +1,11 @@
+/target/
+/dist/
+*.so
+*.pyd
+__pycache__/
+.pytest_cache/
+.venv/
+*.nii
+*.nii.gz
+*.gif
+.DS_Store
