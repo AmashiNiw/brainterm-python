@@ -1,4 +1,4 @@
-use crate::{export, interactive, raster, View, Volume};
+use crate::{atlas, export, interactive, raster, region, View, Volume};
 use pyo3::{
     exceptions::{PyRuntimeError, PyValueError},
     prelude::*,
@@ -13,14 +13,31 @@ fn invalid(error: impl std::fmt::Display) -> PyErr {
 #[pyclass]
 struct Renderer {
     volume: Volume,
+    options: atlas::Options,
+    custom: bool,
 }
 
 #[pymethods]
 impl Renderer {
     #[new]
-    #[pyo3(signature=(threshold, data=None))]
-    fn new(py: Python<'_>, threshold: u8, data: Option<&[u8]>) -> PyResult<Self> {
+    #[pyo3(signature=(threshold, data=None, atlas=None, grid=None, labels=None, radius=None))]
+    fn new(
+        py: Python<'_>,
+        threshold: u8,
+        data: Option<&[u8]>,
+        atlas: Option<String>,
+        grid: Option<&[u8]>,
+        labels: Option<String>,
+        radius: Option<u8>,
+    ) -> PyResult<Self> {
+        let custom = data.is_some();
         let anatomy = data.map(<[u8]>::to_vec);
+        let grid = grid.map(|bytes| {
+            bytes
+                .chunks_exact(2)
+                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                .collect()
+        });
         let volume = py.detach(move || {
             match anatomy {
                 Some(data) => Volume::from_grid(data, threshold),
@@ -28,8 +45,47 @@ impl Renderer {
             }
             .map_err(invalid)
         })?;
-        Ok(Self { volume })
+        Ok(Self {
+            volume,
+            options: atlas::Options {
+                atlas,
+                grid,
+                labels,
+                radius,
+                ..Default::default()
+            },
+            custom,
+        })
     }
+
+    #[pyo3(signature=(name=None,network=None))]
+    fn select(
+        &mut self,
+        py: Python<'_>,
+        name: Option<String>,
+        network: Option<String>,
+    ) -> PyResult<()> {
+        self.options.region = name;
+        self.options.network = network;
+        let selected = py.detach(|| {
+            self.options
+                .resolve(self.custom.then_some("scan"))
+                .map_err(invalid)
+        })?;
+        self.volume.label = selected
+            .as_ref()
+            .map(|item| item.name.clone())
+            .unwrap_or_else(|| {
+                if self.custom {
+                    "NIfTI".into()
+                } else {
+                    "ICBM 152".into()
+                }
+            });
+        self.volume.region = selected;
+        Ok(())
+    }
+
     fn frame<'py>(
         &self,
         py: Python<'py>,
@@ -78,7 +134,7 @@ impl Renderer {
     fn terminal(&self, py: Python<'_>) -> PyResult<()> {
         if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
             return Err(PyRuntimeError::new_err(
-                "Interactive terminal required; use .widget() or .export() instead",
+                "Interactive terminal required; use .render() or .export() instead",
             ));
         }
         py.detach(|| interactive(&self.volume))?;
@@ -86,10 +142,15 @@ impl Renderer {
     }
 }
 
+#[pyfunction]
+fn regions() -> Vec<String> {
+    region::names().lines().map(str::to_owned).collect()
+}
+
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<Renderer>()?;
-
+    module.add_function(wrap_pyfunction!(regions, module)?)?;
     module.add("__version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())
 }

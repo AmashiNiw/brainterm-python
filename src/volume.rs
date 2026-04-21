@@ -8,6 +8,7 @@ pub const COUNT: usize = 197 * 233 * 189;
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 pub struct Volume {
+    pub region: Option<crate::region::Region>,
     pub surface: Vec<u8>,
     data: Vec<u8>,
     pub label: String,
@@ -25,6 +26,7 @@ impl Volume {
             return Err("Invalid atlas size".into());
         }
         Ok(Self {
+            region: None,
             surface: include_bytes!("../brain.bin").to_vec(),
             data,
             label: "ICBM 152".into(),
@@ -64,6 +66,7 @@ impl Volume {
             return Err("No visible surface; lower --threshold".into());
         }
         Ok(Self {
+            region: None,
             surface,
             data,
             label: "NIfTI".into(),

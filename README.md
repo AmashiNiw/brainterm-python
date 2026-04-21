@@ -23,3 +23,24 @@ Use `bt.view("scan.nii.gz")` in a truecolor terminal. Arrows rotate, + and -
 zoom, space toggles spin, c cycles cuts, brackets move the plane, q quits.
 
 The code is MIT licensed. See DATA.md for the separate MRI attribution.
+
+## Atlases
+
+```python
+brain = bt.Brain(region="hippocampus")
+brain.highlight("thalamus").export("thalamus.gif")
+
+bt.prepare("schaefer400")  # explicit one-time download
+brain = bt.Brain(atlas="schaefer400")
+brain.highlight(network="Default")
+```
+
+Use `bt.regions()` for the seven bundled names. Optional presets are aal,
+schaefer100 through schaefer1000 (steps of 100), yeo7, yeo17 and power264.
+Template alignment is approximate. Presets never overlay a personal scan.
+
+For your own registered labels, pass `bt.Brain(scan, atlas=mask, labels={1: "ROI"})`.
+A label array inherits the scan affine. A NiBabel label image must match the
+scan grid. Deterministic Nilearn atlas objects with a 3D maps image and
+optional lut are accepted; resample to the scan grid with nearest neighbors
+only after registration. Do not use probabilistic 4D maps.

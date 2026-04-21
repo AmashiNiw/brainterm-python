@@ -1,5 +1,6 @@
+mod atlas;
 mod export;
-
+mod region;
 mod volume;
 use crossterm::{
     cursor,
@@ -83,7 +84,11 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
     let scale = (width as f32 / 194.).min(height as f32 / 185.) * view.zoom;
     let mut pixels = vec![[16u8, 17, 21]; width * height];
     let mut depths = vec![f32::NEG_INFINITY; width * height];
-    let draw = |point: &[u8], color: [u8; 3], pixels: &mut [[u8; 3]], depths: &mut [f32]| {
+    let draw = |point: &[u8],
+                color: [u8; 3],
+                pixels: &mut [[u8; 3]],
+                depths: &mut [f32],
+                mut layer: Option<(&mut [u16], u16)>| {
         let lateral = point[0] as f32 - 98.;
         let anterior = point[1] as f32 - 118.;
         let superior = point[2] as f32 - 80.;
@@ -98,6 +103,9 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
                 if depth >= depths[index] {
                     depths[index] = depth;
                     pixels[index] = color;
+                    if let Some((ids, id)) = &mut layer {
+                        ids[index] = *id;
+                    }
                 }
             }
         }
@@ -124,6 +132,7 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
             ],
             &mut pixels,
             &mut depths,
+            None,
         );
     }
 
@@ -135,6 +144,7 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
                 [value.saturating_sub(10), value, value.saturating_add(12)],
                 &mut pixels,
                 &mut depths,
+                None,
             );
         }
     }
@@ -165,6 +175,74 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
                         / count as u16) as u8
                 });
             }
+        }
+    }
+    if let Some(region) = &volume.region {
+        let mut overlay = vec![[0u8; 3]; pixels.len()];
+        let mut foreground = vec![f32::NEG_INFINITY; pixels.len()];
+        let mut ids = vec![0u16; pixels.len()];
+        for sample in &region.points {
+            let point = &sample.geometry;
+            if view
+                .axis
+                .is_some_and(|axis| point[axis] as i32 > CENTER[axis] + view.offset)
+            {
+                continue;
+            }
+            let [right, front, top] =
+                [point[3], point[4], point[5]].map(|value| (value as f32 - 128.) / 126.);
+            let light = (0.5 * (cos * right + sin * front) - 0.4 * (cos * front - sin * right)
+                + 0.76 * top)
+                .clamp(0., 1.);
+            let color = if let Some(rgb) = sample.color {
+                rgb.map(|value| (value as f32 * (0.87 + 0.23 * light)) as u8)
+            } else {
+                [
+                    (211. + 44. * light) as u8,
+                    (56. + 150. * light) as u8,
+                    (16. + 87. * light) as u8,
+                ]
+            };
+            draw(
+                point,
+                color,
+                &mut overlay,
+                &mut foreground,
+                Some((&mut ids, sample.id)),
+            );
+        }
+        for (index, pixel) in pixels.iter_mut().enumerate() {
+            if *pixel == [16, 17, 21] && !foreground[index].is_finite() {
+                continue;
+            }
+            let shade = pixel[1] as f32;
+            let context = [15. + 0.36 * shade, 18. + 0.41 * shade, 25. + 0.49 * shade];
+            let opacity = if !foreground[index].is_finite() {
+                0.
+            } else if depths[index] - foreground[index] < 1. {
+                1.
+            } else {
+                0.92 - 0.22 * ((depths[index] - foreground[index]) / 110.).min(1.)
+            };
+            let boundary = |other: usize| ids[other] != 0 && ids[other] != ids[index];
+            let edge = ids[index] != 0
+                && ((index % width != 0 && boundary(index - 1))
+                    || (index >= width && boundary(index - width)));
+            let contrast = if edge {
+                0.58
+            } else if region
+                .points
+                .first()
+                .is_some_and(|sample| sample.color.is_some())
+            {
+                0.68 + shade / 420.
+            } else {
+                1.
+            };
+            *pixel = std::array::from_fn(|channel| {
+                ((1. - opacity) * context[channel]
+                    + opacity * overlay[index][channel] as f32 * contrast) as u8
+            });
         }
     }
     pixels
@@ -326,5 +404,20 @@ mod tests {
             view.key(KeyCode::Char('c'));
             assert_ne!(first, render(&volume, &view, 80, 44));
         }
+    }
+
+    #[test]
+    fn sagittal_cut_clips_highlights() {
+        let mut volume = Volume::demo().unwrap();
+        volume.region = Some(region::Region::load("hippocampus").unwrap());
+        let mut view = View::default();
+        view.key(KeyCode::Char('c'));
+        let midline = render(&volume, &view, 152, 144);
+        let points = &mut volume.region.as_mut().unwrap().points;
+        points.retain(|point| i32::from(point.geometry[0]) <= CENTER[0]);
+        assert!(!points.is_empty());
+        assert_eq!(midline, render(&volume, &view, 152, 144));
+        volume.region.as_mut().unwrap().points.clear();
+        assert_ne!(midline, render(&volume, &view, 152, 144));
     }
 }

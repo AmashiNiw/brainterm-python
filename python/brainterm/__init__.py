@@ -5,9 +5,10 @@ import nibabel as nib
 import numpy as np
 from scipy.ndimage import affine_transform
 
-from ._native import Renderer, __version__
+from ._native import Renderer, __version__, regions
+from ._atlases import prepare
 
-__all__ = ["Brain", "view", "__version__"]
+__all__ = ["Brain", "view", "prepare", "regions", "__version__"]
 
 _SHAPE = (197, 233, 189)
 _CENTER = np.array([98, 118, 80])
@@ -43,14 +44,27 @@ def _sample(data, affine):
     except np.linalg.LinAlgError as exc:
         raise ValueError("Singular affine") from exc
     sampled = affine_transform(data, transform, origin - transform @ _CENTER,
-                               output_shape=_SHAPE, order=0, mode="grid-constant")
+                               output_shape=_SHAPE, order=0, mode="constant")
     return sampled.tobytes()
+
+
+def _table(labels):
+    if labels is None:
+        return None
+    if isinstance(labels, (str, Path)):
+        return Path(labels).read_text(encoding="utf-8")
+    if hasattr(labels, "columns"):
+        labels = dict(zip(labels["index"], labels["name"]))
+    if not hasattr(labels, "items"):
+        raise TypeError("Use a label TSV, ID-to-name mapping or Nilearn lookup table")
+    return "".join(f"{index}\t{name}\n" for index, name in labels.items())
 
 
 class Brain:
     """Load the demo, a NIfTI path, a NiBabel image or a 3D array in RAS order."""
 
-    def __init__(self, source=None, *, affine=None, threshold=75):
+    def __init__(self, source=None, *, affine=None, threshold=75, atlas=None, labels=None,
+                 region=None, network=None, radius=None):
         if type(threshold) is not int or not 1 <= threshold <= 255:
             raise ValueError("threshold must be an integer in 1..255")
         anatomy = None
@@ -62,7 +76,28 @@ class Brain:
             anatomy = _sample((np.clip(data / peak, 0, 1) * 255).astype(np.uint8), matrix)
         elif affine is not None or threshold != 75:
             raise ValueError("affine and threshold require a scan")
-        self._renderer = Renderer(threshold, anatomy)
+        grid = None
+        if hasattr(atlas, "maps"):
+            if labels is None:
+                labels = getattr(atlas, "lut", None)
+            atlas = atlas.maps
+        if atlas is not None and not (isinstance(atlas, str) and not atlas.endswith((".nii", ".nii.gz"))):
+            if source is None:
+                raise ValueError("Supply a matching scan for a custom atlas")
+            mask, transform = _image(atlas, matrix if isinstance(atlas, np.ndarray) else None)
+            if mask.shape != data.shape or not np.allclose(matrix, transform, atol=1e-4, rtol=0):
+                raise ValueError("Scan and labels must have identical grids")
+            if mask.min() < 0 or mask.max() > 65535 or not np.array_equal(mask, mask.astype(np.uint16)):
+                raise ValueError("Atlas IDs must be integers between 0 and 65535")
+            grid = _sample(mask.astype("<u2"), matrix)
+            atlas = "custom"
+        self._renderer = Renderer(threshold, anatomy, atlas, grid, _table(labels), radius)
+        self.highlight(region, network=network)
+
+    def highlight(self, region=None, *, network=None):
+        """Select a name, ID or network. Call with no arguments to clear the filter."""
+        self._renderer.select(None if region is None else str(region), network)
+        return self
 
     def render(self, *, yaw=0, pitch=17, zoom=1, plane=None, offset=0):
         """Return a 144 × 152 × 3 RGB array. Angles in degrees; offset in display voxels."""

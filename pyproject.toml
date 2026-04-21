@@ -13,9 +13,10 @@ readme = "README.md"
 dependencies = ["numpy>=1.24", "nibabel>=5", "scipy>=1.10"]
 
 [project.optional-dependencies]
-test = ["pytest>=8", "pillow>=10"]
+nilearn = ["nilearn>=0.11"]
+test = ["pytest>=8", "pillow>=10", "nilearn>=0.11"]
 
 [tool.maturin]
 python-source = "python"
 module-name = "brainterm._native"
-include = [{path = "brain.bin", format = "sdist"}, {path = "atlas.gz", format = "sdist"}, "DATA.md"]
+include = [{path = "brain.bin", format = "sdist"}, {path = "atlas.gz", format = "sdist"}, {path = "regions.gz", format = "sdist"}, "DATA.md", "python/brainterm/schaefer.sha256"]
