@@ -118,11 +118,30 @@ class Brain:
         self._renderer.save(path)
         return path
 
-    def show(self):
-        """Open the interactive viewer in a truecolor terminal."""
+    def widget(self):
+        """Return a live notebook widget without opening a terminal."""
+        from ._widget import viewer
+        return viewer(self)
+
+    def show(self, *, backend="auto"):
+        """Display in a Jupyter kernel or open a truecolor terminal."""
+        if backend == "auto":
+            try:
+                from IPython import get_ipython
+                notebook = getattr(get_ipython(), "kernel", None) is not None
+            except ImportError:
+                notebook = False
+        elif backend in ("notebook", "terminal"):
+            notebook = backend == "notebook"
+        else:
+            raise ValueError("backend must be auto, notebook or terminal")
+        if notebook:
+            from IPython.display import display
+            display(self.widget())
+            return None
         self._renderer.terminal()
 
 
-def view(source=None, **options):
+def view(source=None, *, backend="auto", **options):
     """Construct and show a Brain."""
-    return Brain(source, **options).show()
+    return Brain(source, **options).show(backend=backend)

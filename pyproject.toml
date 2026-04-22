@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "brainterm"
 dynamic = ["version"]
-description = "Interactive MRI rendering and GIF export for Python and the terminal"
+description = "Interactive MRI rendering and GIF export for Python, terminals and Jupyter"
 authors = [{name = "Amashi Niwarthana"}]
 requires-python = ">=3.10"
 license = "MIT"
@@ -13,8 +13,9 @@ readme = "README.md"
 dependencies = ["numpy>=1.24", "nibabel>=5", "scipy>=1.10"]
 
 [project.optional-dependencies]
+notebook = ["ipywidgets>=8", "pillow>=10"]
 nilearn = ["nilearn>=0.11"]
-test = ["pytest>=8", "pillow>=10", "nilearn>=0.11"]
+test = ["ipywidgets>=8", "pytest>=8", "pillow>=10", "nilearn>=0.11"]
 
 [tool.maturin]
 python-source = "python"

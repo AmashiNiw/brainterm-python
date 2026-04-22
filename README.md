@@ -24,6 +24,22 @@ zoom, space toggles spin, c cycles cuts, brackets move the plane, q quits.
 
 The code is MIT licensed. See DATA.md for the separate MRI attribution.
 
+## Jupyter
+
+Install the extra with `python -m pip install ".[notebook]"` from this directory.
+In a notebook cell, run:
+
+```python
+import brainterm as bt
+brain = bt.Brain(region="hippocampus")
+brain.widget()
+```
+
+Rotate, zoom or select a plane and move the slice slider. `brain.show()`
+detects a Jupyter kernel automatically. For explicit routing use
+`brain.show(backend="terminal")` or `brain.show(backend="notebook")`.
+GIF export is a full rotation independent of widget controls.
+
 ## Atlases
 
 ```python
