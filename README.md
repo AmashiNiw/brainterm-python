@@ -2,8 +2,8 @@
 
 Explore 3D MRI data in a terminal or notebook and export rotating GIFs.
 
-Install from this directory with `python -m pip install .` (Python 3.10+ and
-a current stable Rust toolchain). A prebuilt wheel needs no Rust installation.
+Install with `python -m pip install brainterm` on Python 3.10 or newer.
+Building from source with `python -m pip install .` requires Rust.
 
 ```python
 import brainterm as bt
@@ -22,11 +22,11 @@ Use skull-stripped data. This is for exploration, not diagnosis.
 Use `bt.view("scan.nii.gz")` in a truecolor terminal. Arrows rotate, + and -
 zoom, space toggles spin, c cycles cuts, brackets move the plane, q quits.
 
-The code is MIT licensed. See DATA.md for the separate MRI attribution.
+The code is MIT licensed. See [DATA.md](https://github.com/AmashiNiw/brainterm-python/blob/main/DATA.md) for the separate MRI attribution.
 
 ## Jupyter
 
-Install the extra with `python -m pip install ".[notebook]"` from this directory.
+Install the extra with `python -m pip install "brainterm[notebook]"`.
 In a notebook cell, run:
 
 ```python

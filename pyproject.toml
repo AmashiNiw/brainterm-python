@@ -12,6 +12,10 @@ license = "MIT"
 readme = "README.md"
 dependencies = ["numpy>=1.24", "nibabel>=5", "scipy>=1.10"]
 
+[project.urls]
+Repository = "https://github.com/AmashiNiw/brainterm-python"
+Issues = "https://github.com/AmashiNiw/brainterm-python/issues"
+
 [project.optional-dependencies]
 notebook = ["ipywidgets>=8", "pillow>=10"]
 nilearn = ["nilearn>=0.11"]
