@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "brainterm"
-dynamic = ["version"]
+version = "0.3.0.post1"
 description = "Interactive MRI rendering and GIF export for Python, terminals and Jupyter"
 authors = [{name = "Amashi Niwarthana"}]
 requires-python = ">=3.10"

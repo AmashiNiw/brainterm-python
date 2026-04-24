@@ -1,13 +1,15 @@
 """Interactive brain MRI rendering backed by Rust."""
+from importlib.metadata import version as _version
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
 from scipy.ndimage import affine_transform
 
-from ._native import Renderer, __version__, regions
+from ._native import Renderer, regions
 from ._atlases import prepare
 
+__version__ = _version("brainterm")
 __all__ = ["Brain", "view", "prepare", "regions", "__version__"]
 
 _SHAPE = (197, 233, 189)

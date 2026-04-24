@@ -1,62 +1,95 @@
 # BrainTerm for Python
 
-Explore 3D MRI data in a terminal or notebook and export rotating GIFs.
+Rotate a 3D brain MRI in your terminal or a Jupyter notebook. Highlight a region, cut through a scan, or export a looping GIF.
 
-Install with `python -m pip install brainterm` on Python 3.10 or newer.
-Building from source with `python -m pip install .` requires Rust.
+```bash
+python -m pip install brainterm
+```
+
+Python 3.10 or newer. Building from source requires Rust.
+
+## Atlas gallery
+
+Compare anatomical regions in AAL with functional networks in Yeo. All six views use the same ICBM 152 template.
+
+| Hippocampus | AAL | Power 264 |
+|:---:|:---:|:---:|
+| ![Both hippocampi in orange](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/atlas/hippocampus.gif) | ![Anatomical regions from AAL](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/atlas/aal.gif) | ![Power coordinates drawn as spheres](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/atlas/power264.gif) |
+| **Schaefer 400** | **Yeo 7** | **Yeo 17** |
+| ![Schaefer parcels colored by network](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/atlas/schaefer400.gif) | ![Seven cortical networks](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/atlas/yeo7.gif) | ![Seventeen cortical networks](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/atlas/yeo17.gif) |
+
+The MRI and seven named regions come with the package. You can export a rotation of the hippocampus offline.
 
 ```python
 import brainterm as bt
 
-brain = bt.Brain()
-frame = brain.render(yaw=45, plane="sagittal")
-brain.export("demo.gif")
+brain = bt.Brain(region="hippocampus")
+brain.export("hippocampus.gif")
 brain.show()
 ```
 
-Pass a NIfTI path, NiBabel image or a 3D NumPy array to `Brain`. Arrays default
-to an identity affine. Supply `affine=` for actual orientation and spacing.
-The viewer resamples onto a coarse grid and thresholds positive signal.
-Use skull-stripped data. This is for exploration, not diagnosis.
-
-Use `bt.view("scan.nii.gz")` in a truecolor terminal. Arrows rotate, + and -
-zoom, space toggles spin, c cycles cuts, brackets move the plane, q quits.
-
-The code is MIT licensed. See [DATA.md](https://github.com/AmashiNiw/brainterm-python/blob/main/DATA.md) for the separate MRI attribution.
-
-## Jupyter
-
-Install the extra with `python -m pip install "brainterm[notebook]"`.
-In a notebook cell, run:
+For the other five views, run this once to cache the atlases and export a GIF for each one.
 
 ```python
 import brainterm as bt
-brain = bt.Brain(region="hippocampus")
+
+for name in ("aal", "power264", "schaefer400", "yeo7", "yeo17"):
+    bt.prepare(name)
+    bt.Brain(atlas=name).export(f"{name}.gif")
+```
+
+To isolate the default mode network in Schaefer 400, select it by name.
+
+```python
+brain = bt.Brain(atlas="schaefer400")
+brain.highlight(network="Default").export("default.gif")
+```
+
+Schaefer resolutions range from `schaefer100` to `schaefer1000` in steps of 100. Use `bt.regions()` to list the built-in regions.
+
+## Terminal
+
+```python
+import brainterm as bt
+
+bt.view("scan.nii.gz")
+```
+
+In a truecolor terminal, use the arrow keys to rotate and `+` or `-` to zoom. Press `Space` to pause or resume, `c` to cycle through cut planes, `[` or `]` to move the cut, and `q` to quit.
+
+## Jupyter
+
+```bash
+python -m pip install "brainterm[notebook]"
+```
+
+```python
+import brainterm as bt
+
+brain = bt.Brain(region="thalamus")
 brain.widget()
 ```
 
-Rotate, zoom or select a plane and move the slice slider. `brain.show()`
-detects a Jupyter kernel automatically. For explicit routing use
-`brain.show(backend="terminal")` or `brain.show(backend="notebook")`.
-GIF export is a full rotation independent of widget controls.
+Use the sliders to rotate, tilt, zoom and move the slice. `brain.show()` detects Jupyter automatically. To choose explicitly, pass `backend="terminal"` or `backend="notebook"`. GIF exports always show a full rotation.
 
-## Atlases
+## Your own scans and labels
+
+`Brain` accepts a NIfTI path, a NiBabel image or a 3D NumPy array. For arrays, pass `affine=` to specify orientation and spacing. The default is the identity matrix.
 
 ```python
-brain = bt.Brain(region="hippocampus")
-brain.highlight("thalamus").export("thalamus.gif")
+import brainterm as bt
 
-bt.prepare("schaefer400")  # explicit one-time download
-brain = bt.Brain(atlas="schaefer400")
-brain.highlight(network="Default")
+brain = bt.Brain("scan.nii.gz", atlas="labels.nii.gz", labels={1: "ROI"})
+frame = brain.highlight("ROI").render(yaw=45, plane="sagittal")
 ```
 
-Use `bt.regions()` for the seven bundled names. Optional presets are aal,
-schaefer100 through schaefer1000 (steps of 100), yeo7, yeo17 and power264.
-Template alignment is approximate. Presets never overlay a personal scan.
+`render()` returns a 144 × 152 RGB array. Use a skull-stripped scan with positive tissue intensities. The viewer uses a coarse grid for interactive exploration. Do not use it for diagnosis.
 
-For your own registered labels, pass `bt.Brain(scan, atlas=mask, labels={1: "ROI"})`.
-A label array inherits the scan affine. A NiBabel label image must match the
-scan grid. Deterministic Nilearn atlas objects with a 3D maps image and
-optional lut are accepted; resample to the scan grid with nearest neighbors
-only after registration. Do not use probabilistic 4D maps.
+Atlas presets use the bundled template and approximate alignment. For a personal scan, supply registered labels on the same grid. A label array inherits the scan affine. A NiBabel label image must match the scan shape and affine.
+
+BrainTerm also accepts deterministic Nilearn atlases with a 3D label image and an optional lookup table. If the grids differ, register the images first, then resample labels with nearest-neighbor interpolation. Probabilistic 4D maps are unsupported.
+
+## License
+
+[MIT](https://github.com/AmashiNiw/brainterm-python/blob/main/LICENSE) for the code.
+See [MRI data and atlas credits](https://github.com/AmashiNiw/brainterm-python/blob/main/DATA.md) for data sources and terms.

@@ -2,6 +2,10 @@
 
 Versions 0.1.0 and 0.2.0 were development milestones.
 
+## 0.3.0.post1
+
+Add the atlas gallery and examples for exporting GIFs.
+
 ## 0.3.0
 
 Interactive Jupyter controls for rotation, tilt, zoom and slice position.
