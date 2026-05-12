@@ -8,5 +8,6 @@ __pycache__/
 *.nii
 *.nii.gz
 *.gif
+!docs/terminal.gif
 !docs/atlas/*.gif
 .DS_Store

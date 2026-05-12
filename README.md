@@ -2,11 +2,23 @@
 
 Rotate a 3D brain MRI in your terminal or a Jupyter notebook. Highlight a region, cut through a scan, or export a looping GIF.
 
+![Python terminal showing a rotating brain MRI, a sagittal slice and both hippocampi highlighted in orange](https://raw.githubusercontent.com/AmashiNiw/brainterm-python/main/docs/terminal.gif)
+
 ```bash
 python -m pip install brainterm
 ```
 
-Python 3.10 or newer. Building from source requires Rust.
+Run this in Python 3.10 or newer. The example MRI is included.
+
+```python
+import brainterm as bt
+
+bt.view()
+```
+
+Press `c` for a sagittal slice and `[` or `]` to move it. Press `q` to return to Python, then run `bt.view(region="hippocampus")` for the highlighted view.
+
+Building from source requires Rust.
 
 ## Atlas gallery
 
