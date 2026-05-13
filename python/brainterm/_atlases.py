@@ -20,6 +20,8 @@ NETWORKS = ["Vis","SomMot","DorsAttn","SalVentAttn","Limbic","Cont","Default"]
 SCHAEFER = {f"schaefer{count}": (text, volume) for count, text, volume in
             (line.split() for line in Path(__file__).with_name("schaefer.sha256").read_text().splitlines())}
 
+PRESETS = frozenset({"aal", "yeo7", "yeo17", "power264", *SCHAEFER})
+
 
 def fetch(url, digest):
     target = CACHE / url.split("/")[-1]
@@ -37,7 +39,7 @@ def fetch(url, digest):
 
 def prepare(name):
     """Download and verify one named atlas in the BrainTerm cache."""
-    if name not in {"aal", "yeo7", "yeo17", "power264", *SCHAEFER}:
+    if name not in PRESETS:
         raise ValueError(f"Unknown atlas: {name}")
     CACHE.mkdir(exist_ok=True, parents=True)
     if name == "power264":

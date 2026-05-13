@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import affine_transform
 
 from ._native import Renderer, regions
-from ._atlases import prepare
+from ._atlases import PRESETS, prepare
 
 __version__ = _version("brainterm")
 __all__ = ["Brain", "view", "prepare", "regions", "__version__"]
@@ -63,7 +63,7 @@ def _table(labels):
 
 
 class Brain:
-    """Load the demo, a NIfTI path, a NiBabel image or a 3D array in RAS order."""
+    """Load the demo, a NiBabel-readable path, a NiBabel image or a 3D array in RAS order."""
 
     def __init__(self, source=None, *, affine=None, threshold=75, atlas=None, labels=None,
                  region=None, network=None, radius=None):
@@ -83,7 +83,7 @@ class Brain:
             if labels is None:
                 labels = getattr(atlas, "lut", None)
             atlas = atlas.maps
-        if atlas is not None and not (isinstance(atlas, str) and not atlas.endswith((".nii", ".nii.gz"))):
+        if atlas is not None and not (isinstance(atlas, str) and atlas in PRESETS):
             if source is None:
                 raise ValueError("Supply a matching scan for a custom atlas")
             mask, transform = _image(atlas, matrix if isinstance(atlas, np.ndarray) else None)

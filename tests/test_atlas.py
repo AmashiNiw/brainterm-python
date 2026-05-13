@@ -1,8 +1,7 @@
+import brainterm as bt
 import nibabel as nib
 import numpy as np
 import pytest
-
-import brainterm as bt
 
 
 def test_highlight():
@@ -36,3 +35,23 @@ def test_nilearn():
     mask = math_img("(img > 0.75).astype(np.int16)", img=template)
     brain = bt.Brain(template, atlas=mask, region=1)
     assert brain.render().shape == (144, 152, 3)
+
+
+@pytest.mark.parametrize(("kind", "ext"), [
+    (nib.Nifti1Image, ".nii"), (nib.Nifti1Image, ".nii.gz"),
+    (nib.Nifti2Image, ".nii"), (nib.Nifti2Image, ".nii.gz"),
+    (nib.MGHImage, ".mgh"), (nib.MGHImage, ".mgz"),
+    (nib.AnalyzeImage, ".hdr"), (nib.AnalyzeImage, ".img"),
+])
+def test_scan_and_label_paths(tmp_path, kind, ext):
+    scan, labels = (tmp_path / (name + ext) for name in ("scan", "labels"))
+    data = np.zeros((14, 15, 16), dtype=np.uint8)
+    data[2:10, 3:12, 2:13] = 1
+    nib.save(kind(data, np.eye(4)), scan)
+    data[6:] = 0
+    nib.save(kind(data, np.eye(4)), labels)
+    opts = {"labels": {1: "left"}, "region": "left"}
+    expected = bt.Brain(nib.load(scan), atlas=nib.load(labels), **opts).render()
+    for form in (str, type(scan)):
+        np.testing.assert_array_equal(
+            bt.Brain(form(scan), atlas=form(labels), **opts).render(), expected)
