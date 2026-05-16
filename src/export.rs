@@ -10,16 +10,42 @@ const OUTPUT_WIDTH: u16 = (WIDTH * SCALE) as u16;
 const OUTPUT_HEIGHT: u16 = (HEIGHT * SCALE) as u16;
 
 pub fn encode(volume: &Volume) -> Result<Vec<u8>, Box<dyn Error>> {
-    let mut frames = Vec::with_capacity(FRAMES);
+    let movie = volume.maps.as_ref().filter(|m| m.frames > 1);
+    let count = movie.map_or(FRAMES, |m| m.frames);
+    let delay = movie.map_or(7, |m| m.delay);
+    let render = |frame: usize| {
+        let view = if movie.is_some() {
+            View {
+                frame,
+                ..View::default()
+            }
+        } else {
+            View {
+                yaw: frame as f32 * std::f32::consts::TAU / FRAMES as f32,
+                ..View::default()
+            }
+        };
+        raster(volume, &view, WIDTH, HEIGHT)
+    };
+    // Bound palette training memory even for long time series.
     let mut samples = Vec::new();
-    let mut view = View::default();
-    for frame in 0..FRAMES {
-        let pixels = raster(volume, &view, WIDTH, HEIGHT);
-        for &[red, green, blue] in pixels.iter().skip(frame % 31).step_by(31) {
+    for frame in (0..count).step_by(count.div_ceil(48)) {
+        for &[red, green, blue] in render(frame).iter().skip(frame % 31).step_by(31) {
             samples.extend([red, green, blue, 255]);
         }
-        frames.push(pixels);
-        view.tick();
+    }
+    // Preserve both signs even if a brief peak falls between sampled frames.
+    if volume.maps.is_some() {
+        for step in 0..=12 {
+            let t = step as f32 / 12.;
+            for positive in [true, false] {
+                let color = crate::maps::map_color(positive, t);
+                for _ in 0..12 {
+                    samples.extend(color.map(|c| c as u8));
+                    samples.push(255);
+                }
+            }
+        }
     }
     let palette = NeuQuant::new(1, 256, &samples);
     let mut encoder = Encoder::new(
@@ -30,7 +56,8 @@ pub fn encode(volume: &Volume) -> Result<Vec<u8>, Box<dyn Error>> {
     )?;
     encoder.set_repeat(Repeat::Infinite)?;
     let mut indices = Vec::with_capacity(WIDTH * HEIGHT * SCALE * SCALE);
-    for pixels in frames {
+    for frame in 0..count {
+        let pixels = render(frame);
         indices.clear();
         for row in pixels.chunks_exact(WIDTH) {
             let start = indices.len();
@@ -45,7 +72,7 @@ pub fn encode(volume: &Volume) -> Result<Vec<u8>, Box<dyn Error>> {
         encoder.write_frame(&Frame {
             width: OUTPUT_WIDTH,
             height: OUTPUT_HEIGHT,
-            delay: 7,
+            delay,
             buffer: Cow::Borrowed(&indices),
             ..Frame::default()
         })?;

@@ -9,8 +9,9 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 pub struct Volume {
     pub region: Option<crate::region::Region>,
+    pub maps: Option<crate::maps::Maps>,
     pub surface: Vec<u8>,
-    data: Vec<u8>,
+    pub(crate) data: Vec<u8>,
     pub label: String,
 }
 
@@ -27,6 +28,7 @@ impl Volume {
         }
         Ok(Self {
             region: None,
+            maps: None,
             surface: include_bytes!("../brain.bin").to_vec(),
             data,
             label: "ICBM 152".into(),
@@ -67,6 +69,7 @@ impl Volume {
         }
         Ok(Self {
             region: None,
+            maps: None,
             surface,
             data,
             label: "NIfTI".into(),

@@ -77,7 +77,7 @@ impl Renderer {
             .map(|item| item.name.clone())
             .unwrap_or_else(|| {
                 if self.custom {
-                    "NIfTI".into()
+                    "scan".into()
                 } else {
                     "ICBM 152".into()
                 }
@@ -86,6 +86,29 @@ impl Renderer {
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
+    fn set_maps(
+        &mut self,
+        py: Python<'_>,
+        lookup: &[u8],
+        values: &[u8],
+        frames: usize,
+        delay: u16,
+        threshold: u8,
+        bold: bool,
+    ) -> PyResult<()> {
+        let maps = py
+            .detach(|| {
+                crate::maps::Maps::new(&self.volume.data, threshold, lookup, values, frames, delay)
+            })
+            .map_err(invalid)?;
+        self.volume.maps = Some(maps);
+        self.volume.label = if bold { "BOLD %".into() } else { "stat".into() };
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature=(yaw,pitch,zoom,axis,offset,frame=0))]
     fn frame<'py>(
         &self,
         py: Python<'py>,
@@ -94,6 +117,7 @@ impl Renderer {
         zoom: f32,
         axis: Option<usize>,
         offset: i32,
+        frame: usize,
     ) -> PyResult<Bound<'py, PyBytes>> {
         if !yaw.is_finite()
             || !(-90.0..=90.0).contains(&pitch)
@@ -103,7 +127,11 @@ impl Renderer {
         {
             return Err(invalid("Invalid angle, zoom or cut position"));
         }
+        if frame >= self.volume.maps.as_ref().map_or(1, |m| m.frames) {
+            return Err(invalid("Frame out of range"));
+        }
         let view = View {
+            frame,
             yaw: yaw.to_radians(),
             pitch: pitch.to_radians(),
             axis,

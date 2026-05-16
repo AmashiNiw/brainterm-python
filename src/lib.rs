@@ -1,5 +1,6 @@
 mod atlas;
 mod export;
+mod maps;
 mod region;
 mod volume;
 use crossterm::{
@@ -10,11 +11,12 @@ use crossterm::{
 mod bindings;
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::io::{self, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use volume::{Volume, CENTER};
 
 const FRAMES: usize = 96;
 struct View {
+    frame: usize,
     yaw: f32,
     pitch: f32,
     zoom: f32,
@@ -25,6 +27,7 @@ struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
+            frame: 0,
             yaw: 0.,
             pitch: 0.30,
             zoom: 1.,
@@ -84,19 +87,23 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
     let scale = (width as f32 / 194.).min(height as f32 / 185.) * view.zoom;
     let mut pixels = vec![[16u8, 17, 21]; width * height];
     let mut depths = vec![f32::NEG_INFINITY; width * height];
+    let size = (scale * 1.12).ceil() as i32;
+    let project = |point: &[u8]| {
+        let lateral = point[0] as f32 - CENTER[0] as f32;
+        let anterior = point[1] as f32 - CENTER[1] as f32;
+        let superior = point[2] as f32 - CENTER[2] as f32;
+        let near = cos * lateral + sin * anterior;
+        let col = (width as f32 * 0.5 + scale * (cos * anterior - sin * lateral)).floor() as i32;
+        let row = (height as f32 * 0.5 - scale * (level * superior - tilt * near)).floor() as i32;
+        let depth = level * near + tilt * superior;
+        (row, col, depth)
+    };
     let draw = |point: &[u8],
                 color: [u8; 3],
                 pixels: &mut [[u8; 3]],
                 depths: &mut [f32],
                 mut layer: Option<(&mut [u16], u16)>| {
-        let lateral = point[0] as f32 - 98.;
-        let anterior = point[1] as f32 - 118.;
-        let superior = point[2] as f32 - 80.;
-        let near = cos * lateral + sin * anterior;
-        let col = (width as f32 * 0.5 + scale * (cos * anterior - sin * lateral)).floor() as i32;
-        let row = (height as f32 * 0.5 - scale * (level * superior - tilt * near)).floor() as i32;
-        let depth = level * near + tilt * superior;
-        let size = (scale * 1.12).ceil() as i32;
+        let (row, col, depth) = project(point);
         for py in row.max(0)..(row + size).min(height as i32) {
             for px in col.max(0)..(col + size).min(width as i32) {
                 let index = py as usize * width + px as usize;
@@ -245,6 +252,9 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
             });
         }
     }
+    if let Some(maps) = &volume.maps {
+        maps.paint(view, &mut pixels, width, size, project);
+    }
     pixels
 }
 
@@ -290,8 +300,12 @@ fn interactive(volume: &Volume) -> io::Result<()> {
     let mut output = io::stdout();
     execute!(output, terminal::EnterAlternateScreen, cursor::Hide)?;
     let mut view = View::default();
+    let movie = volume.maps.as_ref().filter(|m| m.frames > 1);
+    let mut playing = movie.is_some();
+    view.spin = !playing;
     let mut previous_size = None;
     loop {
+        let started = Instant::now();
         let (cols, rows) = terminal::size()?;
         if previous_size != Some((cols, rows)) {
             execute!(output, terminal::Clear(terminal::ClearType::All))?;
@@ -317,14 +331,29 @@ fn interactive(volume: &Volume) -> io::Result<()> {
                     )
                 })
                 .unwrap_or("surface".into());
-            let status = format!(
-                "{} | {} | {:.0}% | {}",
-                volume.label,
-                mode,
-                view.zoom * 100.,
-                if view.spin { "spin" } else { "paused" }
-            );
-            let help = if width >= 76 {
+            let status = if let Some(movie) = movie {
+                format!(
+                    "{} | {}/{} | {} | {}",
+                    volume.label,
+                    view.frame + 1,
+                    movie.frames,
+                    mode,
+                    if playing { "play" } else { "paused" }
+                )
+            } else {
+                format!(
+                    "{} | {} | {:.0}% | {}",
+                    volume.label,
+                    mode,
+                    view.zoom * 100.,
+                    if view.spin { "spin" } else { "paused" }
+                )
+            };
+            let help = if movie.is_some() && width >= 76 {
+                "space play/pause  , . step  s spin  arrows rotate  c cut  [ ] move  q quit"
+            } else if movie.is_some() {
+                "space play  , . step  q quit"
+            } else if width >= 76 {
                 "arrows rotate   +/- zoom   space spin   c cut   [ ] move   r reset   q quit"
             } else {
                 "c cut  [] move  r reset  q"
@@ -338,13 +367,52 @@ fn interactive(volume: &Volume) -> io::Result<()> {
             )?;
         }
         output.flush()?;
-        if cols >= 30 && rows >= 10 && view.spin && !event::poll(Duration::from_millis(65))? {
+        let delay = movie.map_or(65, |m| u64::from(m.delay) * 10);
+        let wait = Duration::from_millis(delay);
+        let wait = if playing {
+            wait.saturating_sub(started.elapsed())
+        } else {
+            wait
+        };
+        if cols >= 30 && rows >= 10 && (view.spin || playing) && !event::poll(wait)? {
+            if let Some(m) = movie.filter(|_| playing) {
+                view.frame = (view.frame + 1) % m.frames;
+            }
             view.tick();
             continue;
         }
         if let Event::Key(key) = event::read()? {
             if key.kind == KeyEventKind::Release {
                 continue;
+            }
+            if let Some(m) = movie {
+                match key.code {
+                    KeyCode::Char(' ') => {
+                        playing = !playing;
+                        continue;
+                    }
+                    KeyCode::Char('s') => {
+                        view.spin = !view.spin;
+                        continue;
+                    }
+                    KeyCode::Char(',' | '.') => {
+                        playing = false;
+                        let step = if key.code == KeyCode::Char(',') {
+                            m.frames - 1
+                        } else {
+                            1
+                        };
+                        view.frame = (view.frame + step) % m.frames;
+                        continue;
+                    }
+                    KeyCode::Char('r') => {
+                        view = View::default();
+                        view.spin = false;
+                        playing = true;
+                        continue;
+                    }
+                    _ => {}
+                }
             }
             if (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
                 || !view.key(key.code)
