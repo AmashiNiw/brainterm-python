@@ -86,7 +86,15 @@ Use the sliders to rotate, tilt, zoom and move the slice. `brain.show()` detects
 
 ## Your own scans and labels
 
-`Brain` accepts a NIfTI path, a NiBabel image or a 3D NumPy array. For arrays, pass `affine=` to specify orientation and spacing. The default is the identity matrix.
+Use a path (string or `pathlib.Path`), a NiBabel spatial image or a NumPy array. Scan and label paths use the same loader.
+
+| Input | Supported files |
+| --- | --- |
+| NIfTI-1 and NIfTI-2 | `.nii`, `.nii.gz` |
+| FreeSurfer | `.mgh`, `.mgz` |
+| Analyze 7.5 | paired `.hdr` and `.img` |
+
+For arrays, pass `affine=` to specify orientation and spacing. The default is the identity matrix. Check orientation before using Analyze files, which lack a full spatial transform. Convert DICOM series to NIfTI first.
 
 ```python
 import brainterm as bt
