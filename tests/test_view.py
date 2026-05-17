@@ -1,11 +1,10 @@
 from io import BytesIO
 
+import brainterm as bt
 import nibabel as nib
 import numpy as np
 import pytest
 from PIL import Image
-
-import brainterm as bt
 
 
 def test_demo(tmp_path):
@@ -36,7 +35,7 @@ def test_array_image_and_path(tmp_path):
 
 
 @pytest.mark.parametrize("data", [np.ones((3, 3)), np.zeros((4, 4, 4)),
-                                  np.full((5, 5, 5), np.nan), np.ones((3, 3, 3, 2))])
+                                  np.full((5, 5, 5), np.nan), np.ones((3, 3, 3, 2, 2))])
 def test_bad_input(data):
     with pytest.raises(ValueError):
         bt.Brain(data)
