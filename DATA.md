@@ -49,3 +49,24 @@ without nonlinear correction between template variants. Dense maps use nearest
 neighbors on the 1 mm demo grid (RAS origin at voxel 98,134,72). A shared
 MNI frame doesn't guarantee matching cortical boundaries. Use for qualitative
 exploration only. For precise alignment, provide a registered scan/label pair.
+
+## fMRI example
+
+[NeuroSpin Localizer, subject 12069](https://osf.io/2bqxn/) via
+[Nilearn](https://nilearn.github.io/stable/modules/generated/nilearn.datasets.fetch_localizer_first_level.html).
+See [Pinel et al. (2007)](https://doi.org/10.1186/1471-2202-8-91) for the task.
+The scan and events are downloaded separately and are not bundled with BrainTerm.
+
+The preprocessed MNI305 run has 128 volumes and 80 events. The example uses
+the repetition time (2.4 s) and slice timing reference (0.5) provided by
+Nilearn. The downloaded NIfTI header gives 1 s for the fourth axis.
+The demo uses an EPI mask and 6 mm FWHM spatial smoothing. Playback is
+accelerated to 10 volumes per second. It shows percent signal change from
+each voxel's mean, with no temporal filtering in the display step.
+
+The second GIF rotates a single participant's Z map over their mean EPI.
+The first-level GLM uses the original event timings, a Glover HRF, 6 mm
+FWHM smoothing, cosine drift terms (0.01 Hz high-pass) and AR(1) noise.
+The contrast is the average of horizontal and vertical checkerboards
+minus sentence listening. The display cutoff is |Z| ≥ 3.1, uncorrected.
+Neither GIF supports group inference or a clinical interpretation.
