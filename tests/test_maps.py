@@ -62,6 +62,20 @@ def test_signed_projection_and_slice(scan):
         assert gif.n_frames == 96
 
 
+def test_4d_map_widget(scan):
+    maps = np.stack([scan, -scan], axis=-1)
+    brain = bt.Brain(scan, stat_map=maps, fps=10)
+    assert brain.vmax == 100 and brain.n_frames == 2
+    panel = brain.widget()
+    picture, timeline = panel.children[:2]
+    play, slider = timeline.children
+    assert play.max == slider.max == 1 and play.interval == 100
+    first = bytes(picture.value)
+    slider.value = 1
+    assert bytes(picture.value) != first
+    panel.close()
+
+
 def test_overlay_errors(scan):
     shifted = nib.Nifti1Image(scan, np.diag([2, 1, 1, 1]))
     for bad in (shifted, scan[1:], scan * np.nan):

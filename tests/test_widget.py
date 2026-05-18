@@ -11,6 +11,9 @@ def test_interaction():
     start = bytes(image.value)
     yaw.value = 45
     assert bytes(image.value) != start
+    zoom.value = 1.2
+    assert bytes(image.value) != start
+    zoom.value = 1
     plane.value = "Axial"
     assert pitch.value == 90 and not offset.disabled
     midline = bytes(image.value)
