@@ -10,4 +10,5 @@ __pycache__/
 *.gif
 !docs/terminal.gif
 !docs/atlas/*.gif
+!docs/fmri/*.gif
 .DS_Store

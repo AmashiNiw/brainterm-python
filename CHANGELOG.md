@@ -2,6 +2,12 @@
 
 Versions 0.1.0 and 0.2.0 were development milestones.
 
+## 0.4.0
+
+- Play 4D fMRI in the terminal and Jupyter, select frames and export a time series.
+- Overlay signed 3D or 4D statistical maps on a registered scan.
+- Open FreeSurfer and Analyze label paths passed as strings, and document supported formats.
+
 ## 0.3.0.post1
 
 Add the atlas gallery and examples for exporting GIFs.
