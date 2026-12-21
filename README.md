@@ -113,7 +113,20 @@ import brainterm as bt
 bt.view("scan.nii.gz")
 ```
 
-In a truecolor terminal, use the arrow keys to rotate and `+` or `-` to zoom. Press `Space` to pause or resume, `c` to cycle through cut planes, `[` or `]` to move the cut, and `q` to quit.
+BrainTerm uses 256 colors in Apple Terminal and full RGB in terminals
+that advertise truecolor. If a remote session hides the terminal's
+capabilities, set `BRAINTERM_COLOR` to `256` or `truecolor` before opening
+the viewer.
+
+```sh
+BRAINTERM_COLOR=256 python -c 'import brainterm as bt; bt.view()'
+BRAINTERM_COLOR=truecolor python -c 'import brainterm as bt; bt.view()'
+```
+
+This setting only affects the terminal. Notebook views, RGB arrays and GIF
+exports use the same pixels in either mode.
+
+Use the arrow keys to rotate and `+` or `-` to zoom. Press `Space` to pause or resume, `c` to cycle through cut planes, `[` or `]` to move the cut, and `q` to quit.
 
 ## Jupyter
 

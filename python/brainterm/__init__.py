@@ -262,7 +262,7 @@ class Brain:
         return viewer(self)
 
     def show(self, *, backend="auto"):
-        """Display in a Jupyter kernel or open a truecolor terminal."""
+        """Display in a Jupyter kernel or open the terminal viewer."""
         if backend == "auto":
             try:
                 from IPython import get_ipython

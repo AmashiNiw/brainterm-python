@@ -1,8 +1,10 @@
 mod atlas;
+mod color;
 mod export;
 mod maps;
 mod region;
 mod volume;
+use color::ColorMode;
 use crossterm::{
     cursor,
     event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
@@ -258,7 +260,7 @@ fn raster(volume: &Volume, view: &View, width: usize, height: usize) -> Vec<[u8;
     pixels
 }
 
-fn render(volume: &Volume, view: &View, width: usize, height: usize) -> String {
+fn render(volume: &Volume, view: &View, width: usize, height: usize, color: ColorMode) -> String {
     let pixels = raster(volume, view, width, height);
     let mut out = String::from("\x1b[H");
     for row in (0..height).step_by(2) {
@@ -270,13 +272,7 @@ fn render(volume: &Volume, view: &View, width: usize, height: usize) -> String {
             let index = row * width + col;
             let pair = (pixels[index], pixels[index + width]);
             if last != Some(pair) {
-                use std::fmt::Write;
-                let ([red, green, blue], [low, mid, high]) = pair;
-                write!(
-                    out,
-                    "\x1b[38;2;{red};{green};{blue};48;2;{low};{mid};{high}m"
-                )
-                .unwrap();
+                color.write_pair(&mut out, pair.0, pair.1);
                 last = Some(pair);
             }
             out.push('▀');
@@ -295,6 +291,7 @@ impl Drop for Screen {
 }
 
 fn interactive(volume: &Volume) -> io::Result<()> {
+    let color = ColorMode::detect();
     terminal::enable_raw_mode()?;
     let _guard = Screen;
     let mut output = io::stdout();
@@ -361,7 +358,7 @@ fn interactive(volume: &Volume) -> io::Result<()> {
             write!(
                 output,
                 "{}\r\n\x1b[K{:.width$}\r\n\x1b[K{:.width$}",
-                render(volume, &view, width, height),
+                render(volume, &view, width, height, color),
                 status,
                 help
             )?;
@@ -463,14 +460,22 @@ mod tests {
     fn atlas() {
         let volume = Volume::demo().unwrap();
         let mut view = View::default();
-        let first = render(&volume, &view, 80, 44);
+        let first = render(&volume, &view, 80, 44, ColorMode::Truecolor);
         assert_eq!(first.matches('▀').count(), 80 * 22);
+        let indexed = render(&volume, &view, 80, 44, ColorMode::Indexed);
+        assert_eq!(indexed.matches('▀').count(), 80 * 22);
+        for (frame, expected, excluded) in [(&first, "2", "5"), (&indexed, "5", "2")] {
+            assert!(frame.contains(&format!("\x1b[38;{expected};")));
+            assert!(frame.contains(&format!(";48;{expected};")));
+            assert!(!frame.contains(&format!("\x1b[38;{excluded};")));
+            assert!(frame.ends_with("\x1b[0m"));
+        }
         view.tick();
-        assert_ne!(first, render(&volume, &view, 80, 44));
+        assert_ne!(first, render(&volume, &view, 80, 44, ColorMode::Truecolor));
         for axis in 0..3 {
             assert!(volume.slice(axis, 0).len() > 1000);
             view.key(KeyCode::Char('c'));
-            assert_ne!(first, render(&volume, &view, 80, 44));
+            assert_ne!(first, render(&volume, &view, 80, 44, ColorMode::Truecolor));
         }
     }
 
@@ -480,12 +485,18 @@ mod tests {
         volume.region = Some(region::Region::load("hippocampus").unwrap());
         let mut view = View::default();
         view.key(KeyCode::Char('c'));
-        let midline = render(&volume, &view, 152, 144);
+        let midline = render(&volume, &view, 152, 144, ColorMode::Truecolor);
         let points = &mut volume.region.as_mut().unwrap().points;
         points.retain(|point| i32::from(point.geometry[0]) <= CENTER[0]);
         assert!(!points.is_empty());
-        assert_eq!(midline, render(&volume, &view, 152, 144));
+        assert_eq!(
+            midline,
+            render(&volume, &view, 152, 144, ColorMode::Truecolor)
+        );
         volume.region.as_mut().unwrap().points.clear();
-        assert_ne!(midline, render(&volume, &view, 152, 144));
+        assert_ne!(
+            midline,
+            render(&volume, &view, 152, 144, ColorMode::Truecolor)
+        );
     }
 }
